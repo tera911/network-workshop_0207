@@ -1,0 +1,60 @@
+# Day 1: IPアドレスと疎通確認
+# 演習用トポロジ（自分で設定してみよう）
+
+name: day1-exercise
+
+topology:
+  nodes:
+    # ルーター（設定が必要！）
+    router1:
+      kind: linux
+      image: frrouting/frr:v8.5.0
+      # ↓ 起動後に手動で設定する
+
+    # ホストA（設定が必要！）
+    host-a:
+      kind: linux
+      image: alpine:latest
+      # ↓ 起動後に手動で設定する
+
+    # ホストB（設定が必要！）
+    host-b:
+      kind: linux
+      image: alpine:latest
+      # ↓ 起動後に手動で設定する
+
+  links:
+    - endpoints: ["router1:eth1", "host-a:eth1"]
+    - endpoints: ["router1:eth2", "host-b:eth1"]
+
+# ============================================
+# 演習課題
+# ============================================
+# 
+# 【ゴール】
+# host-a から host-b へ ping が通るようにする
+#
+# 【ネットワーク設計】
+# 
+#   host-a (192.168.1.10/24)
+#       |
+#       | eth1
+#   [router1]
+#     eth1: 192.168.1.1/24
+#     eth2: 192.168.2.1/24
+#       |
+#       | eth2  
+#   host-b (192.168.2.10/24)
+#
+# 【ヒント】
+# 1. 各ノードにログイン: docker exec -it clab-day1-exercise-<node> sh
+# 2. IPアドレス設定: ip addr add <IP>/<prefix> dev <interface>
+# 3. インターフェース有効化: ip link set <interface> up
+# 4. デフォルトゲートウェイ設定: ip route add default via <gateway>
+# 5. ルーターではIP転送を有効化: sysctl -w net.ipv4.ip_forward=1
+#
+# 【確認コマンド】
+# - ip addr        : IPアドレス確認
+# - ip route       : ルーティングテーブル確認
+# - ping <IP>      : 疎通確認
+# - traceroute <IP>: 経路確認

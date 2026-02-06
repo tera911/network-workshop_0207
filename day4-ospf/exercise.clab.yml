@@ -1,0 +1,137 @@
+# Day 4: OSPF入門
+# 演習用トポロジ（OSPF設定を自分でやってみよう）
+
+name: day4-exercise
+
+topology:
+  nodes:
+    # ルーターA（OSPF設定が必要！）
+    router-a:
+      kind: linux
+      image: frrouting/frr:v8.5.0
+      exec:
+        - ip addr add 10.0.1.1/24 dev eth1
+        - ip addr add 172.16.0.1/30 dev eth2
+        - ip addr add 172.16.2.1/30 dev eth3
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - sysctl -w net.ipv4.ip_forward=1
+        # FRRサービス起動（OSPFを有効化するため）
+        - /usr/lib/frr/frrinit.sh start
+
+    # ルーターB（OSPF設定が必要！）
+    router-b:
+      kind: linux
+      image: frrouting/frr:v8.5.0
+      exec:
+        - ip addr add 172.16.0.2/30 dev eth1
+        - ip addr add 172.16.1.1/30 dev eth2
+        - ip addr add 10.0.2.1/24 dev eth3
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - sysctl -w net.ipv4.ip_forward=1
+        - /usr/lib/frr/frrinit.sh start
+
+    # ルーターC（OSPF設定が必要！）
+    router-c:
+      kind: linux
+      image: frrouting/frr:v8.5.0
+      exec:
+        - ip addr add 172.16.1.2/30 dev eth1
+        - ip addr add 172.16.2.2/30 dev eth2
+        - ip addr add 10.0.3.1/24 dev eth3
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - sysctl -w net.ipv4.ip_forward=1
+        - /usr/lib/frr/frrinit.sh start
+
+    # ホストは設定済み
+    host-a:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 10.0.1.10/24 dev eth1
+        - ip link set eth1 up
+        - ip route add default via 10.0.1.1
+
+    host-b:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 10.0.2.10/24 dev eth1
+        - ip link set eth1 up
+        - ip route add default via 10.0.2.1
+
+    host-c:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 10.0.3.10/24 dev eth1
+        - ip link set eth1 up
+        - ip route add default via 10.0.3.1
+
+  links:
+    - endpoints: ["router-a:eth2", "router-b:eth1"]
+    - endpoints: ["router-b:eth2", "router-c:eth1"]
+    - endpoints: ["router-c:eth2", "router-a:eth3"]
+    - endpoints: ["router-a:eth1", "host-a:eth1"]
+    - endpoints: ["router-b:eth3", "host-b:eth1"]
+    - endpoints: ["router-c:eth3", "host-c:eth1"]
+
+# ============================================
+# 演習課題
+# ============================================
+#
+# 【ゴール】
+# OSPFで経路を自動交換し、全拠点間で通信できるようにする
+# さらに、リンク障害時に自動で迂回することを確認する
+#
+# 【トポロジ】
+#
+#            router-a (1.1.1.1)
+#           /   |eth1   \
+#      eth2/    |        \eth3
+#         /  host-a       \
+#        /   10.0.1.10     \
+#   router-b ─────────── router-c
+#   (2.2.2.2)   eth2-eth1  (3.3.3.3)
+#      |eth3                  |eth3
+#   host-b                 host-c
+#   10.0.2.10              10.0.3.10
+#
+# 【ネットワーク】
+#   拠点A: 10.0.1.0/24
+#   拠点B: 10.0.2.0/24
+#   拠点C: 10.0.3.0/24
+#   router-a -- router-b: 172.16.0.0/30
+#   router-b -- router-c: 172.16.1.0/30
+#   router-c -- router-a: 172.16.2.0/30
+#
+# 【OSPFの設定方法】
+#
+# 1. vtysh（FRRoutingのCLI）に入る
+#    docker exec -it clab-day4-exercise-router-a vtysh
+#
+# 2. 設定モードに入る
+#    configure terminal
+#
+# 3. OSPFを有効化
+#    router ospf
+#
+# 4. ルーターIDを設定
+#    ospf router-id X.X.X.X
+#
+# 5. ネットワークをOSPFに参加させる
+#    network <ネットワーク>/<prefix> area 0
+#
+# 6. 設定を保存
+#    end
+#    write memory
+#
+# 【確認コマンド】
+#    show ip ospf neighbor      # 隣接ルーター確認
+#    show ip ospf route         # OSPF経路確認
+#    show ip route              # ルーティングテーブル確認

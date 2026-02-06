@@ -1,0 +1,87 @@
+# Day 2: スタティックルーティング
+# 完成版トポロジ（答え合わせ用）
+
+name: day2-static-routing
+
+topology:
+  nodes:
+    # 拠点A のルーター
+    router-a:
+      kind: linux
+      image: frrouting/frr:v8.5.0
+      exec:
+        - ip addr add 10.0.1.1/24 dev eth1      # LAN側
+        - ip addr add 172.16.0.1/30 dev eth2    # router-b への接続
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - sysctl -w net.ipv4.ip_forward=1
+        # スタティックルート: 拠点B, 拠点C への経路
+        - ip route add 10.0.2.0/24 via 172.16.0.2
+        - ip route add 10.0.3.0/24 via 172.16.0.2
+
+    # 中継ルーター（コアルーター）
+    router-b:
+      kind: linux
+      image: frrouting/frr:v8.5.0
+      exec:
+        - ip addr add 172.16.0.2/30 dev eth1    # router-a への接続
+        - ip addr add 172.16.1.1/30 dev eth2    # router-c への接続
+        - ip addr add 10.0.2.1/24 dev eth3      # LAN側
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - sysctl -w net.ipv4.ip_forward=1
+        # スタティックルート
+        - ip route add 10.0.1.0/24 via 172.16.0.1
+        - ip route add 10.0.3.0/24 via 172.16.1.2
+
+    # 拠点C のルーター
+    router-c:
+      kind: linux
+      image: frrouting/frr:v8.5.0
+      exec:
+        - ip addr add 172.16.1.2/30 dev eth1    # router-b への接続
+        - ip addr add 10.0.3.1/24 dev eth2      # LAN側
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - sysctl -w net.ipv4.ip_forward=1
+        # スタティックルート: 拠点A, 拠点B への経路
+        - ip route add 10.0.1.0/24 via 172.16.1.1
+        - ip route add 10.0.2.0/24 via 172.16.1.1
+
+    # 拠点A のホスト
+    host-a:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 10.0.1.10/24 dev eth1
+        - ip link set eth1 up
+        - ip route add default via 10.0.1.1
+
+    # 拠点B のホスト
+    host-b:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 10.0.2.10/24 dev eth1
+        - ip link set eth1 up
+        - ip route add default via 10.0.2.1
+
+    # 拠点C のホスト
+    host-c:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 10.0.3.10/24 dev eth1
+        - ip link set eth1 up
+        - ip route add default via 10.0.3.1
+
+  links:
+    # router-a の接続
+    - endpoints: ["router-a:eth1", "host-a:eth1"]
+    - endpoints: ["router-a:eth2", "router-b:eth1"]
+    # router-b の接続
+    - endpoints: ["router-b:eth2", "router-c:eth1"]
+    - endpoints: ["router-b:eth3", "host-b:eth1"]
+    # router-c の接続
+    - endpoints: ["router-c:eth2", "host-c:eth1"]

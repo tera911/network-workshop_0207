@@ -1,0 +1,75 @@
+# Day 3: VLAN
+# 完成版トポロジ（答え合わせ用）
+
+name: day3-vlan
+
+topology:
+  nodes:
+    # スイッチ役（Linuxブリッジ + VLAN）
+    switch1:
+      kind: linux
+      image: alpine:latest
+      exec:
+        # 必要なツールをインストール
+        - apk add --no-cache bridge-utils iproute2
+        # ブリッジ作成（VLAN aware）
+        - ip link add br0 type bridge vlan_filtering 1
+        - ip link set br0 up
+        # 各ポートをブリッジに追加
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - ip link set eth4 master br0
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - ip link set eth4 up
+        # VLAN設定
+        # eth1 (host-a): VLAN 10 アクセスポート
+        - bridge vlan del vid 1 dev eth1
+        - bridge vlan add vid 10 dev eth1 pvid untagged
+        # eth2 (host-b): VLAN 10 アクセスポート
+        - bridge vlan del vid 1 dev eth2
+        - bridge vlan add vid 10 dev eth2 pvid untagged
+        # eth3 (host-c): VLAN 20 アクセスポート
+        - bridge vlan del vid 1 dev eth3
+        - bridge vlan add vid 20 dev eth3 pvid untagged
+        # eth4 (host-d): VLAN 20 アクセスポート
+        - bridge vlan del vid 1 dev eth4
+        - bridge vlan add vid 20 dev eth4 pvid untagged
+
+    # VLAN 10 のホスト
+    host-a:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 192.168.10.1/24 dev eth1
+        - ip link set eth1 up
+
+    host-b:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 192.168.10.2/24 dev eth1
+        - ip link set eth1 up
+
+    # VLAN 20 のホスト
+    host-c:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 192.168.20.1/24 dev eth1
+        - ip link set eth1 up
+
+    host-d:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 192.168.20.2/24 dev eth1
+        - ip link set eth1 up
+
+  links:
+    - endpoints: ["switch1:eth1", "host-a:eth1"]
+    - endpoints: ["switch1:eth2", "host-b:eth1"]
+    - endpoints: ["switch1:eth3", "host-c:eth1"]
+    - endpoints: ["switch1:eth4", "host-d:eth1"]
